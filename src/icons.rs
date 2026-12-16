@@ -415,3 +415,48 @@ pub fn draw_close(painter: &Painter, center: Pos2, size: f32, color: Color32) {
         stroke,
     );
 }
+
+pub fn draw_sun(painter: &Painter, center: Pos2, size: f32, color: Color32) {
+    let r = size * 0.23;
+    let stroke = Stroke::new(1.5, color);
+    painter.circle_stroke(center, r, stroke);
+    let r_in = size * 0.34;
+    let r_out = size * 0.48;
+    for i in 0..8 {
+        let a = (i as f32) * (PI * 0.25);
+        let p0 = Pos2::new(center.x + a.cos() * r_in, center.y + a.sin() * r_in);
+        let p1 = Pos2::new(center.x + a.cos() * r_out, center.y + a.sin() * r_out);
+        painter.line_segment([p0, p1], stroke);
+    }
+}
+
+pub fn draw_moon(painter: &Painter, center: Pos2, size: f32, color: Color32) {
+    let r = size * 0.38;
+    let stroke = Stroke::new(1.6, color);
+    // Clean crescent arc
+    let mut pts = Vec::with_capacity(20);
+    for i in 0..=18 {
+        let t = i as f32 / 18.0;
+        let a = -PI * 0.35 + t * PI * 1.45;
+        pts.push(Pos2::new(center.x + a.cos() * r, center.y + a.sin() * r));
+    }
+    let inner_c = Pos2::new(center.x + r * 0.42, center.y - r * 0.28);
+    let r2 = r * 0.78;
+    for i in (0..=10).rev() {
+        let t = i as f32 / 10.0;
+        let a = PI * 0.12 + t * PI * 0.92;
+        pts.push(Pos2::new(inner_c.x + a.cos() * r2, inner_c.y + a.sin() * r2));
+    }
+    painter.add(Shape::closed_line(pts, stroke));
+}
+
+pub fn draw_chevron_left(painter: &Painter, center: Pos2, size: f32, color: Color32) {
+    let r = size * 0.32;
+    let stroke = Stroke::new(2.0, color);
+    let pts = vec![
+        Pos2::new(center.x + r * 0.55, center.y - r),
+        Pos2::new(center.x - r * 0.55, center.y),
+        Pos2::new(center.x + r * 0.55, center.y + r),
+    ];
+    painter.add(Shape::line(pts, stroke));
+}

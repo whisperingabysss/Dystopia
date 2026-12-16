@@ -2,11 +2,15 @@ use egui::Color32;
 use image::GenericImageView;
 use lofty::file::AudioFile;
 use lofty::prelude::{Accessor, ItemKey, TaggedFileExt};
-use std::collections::BTreeSet;
+use serde::{Deserialize, Serialize};
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{BTreeSet, HashMap};
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 use walkdir::WalkDir;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Track {
     pub path: PathBuf,
     pub playlist: String,
@@ -19,6 +23,34 @@ pub struct Track {
     pub sample_rate: Option<u32>,
     pub audio_bitrate: Option<u32>,
     pub has_lyrics: bool,
+    #[serde(default)]
+    pub file_size: u64,
+    #[serde(default)]
+    pub modified_secs: u64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct LibraryCache {
+    pub tracks: Vec<Track>,
+    pub playlists: Vec<String>,
+}
+
+impl LibraryCache {
+    pub fn load(cache_file: &Path) -> Self {
+        std::fs::read_to_string(cache_file)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<LibraryCache>(&raw).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, cache_file: &Path) {
+        if let Some(parent) = cache_file.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_string(self) {
+            let _ = std::fs::write(cache_file, json);
+        }
+    }
 }
 
 impl Track {
@@ -95,10 +127,18 @@ pub fn default_music_folders() -> Vec<PathBuf> {
     }
 }
 
-pub fn scan_libraries(roots: &[PathBuf]) -> (Vec<Track>, Vec<String>) {
+pub fn scan_libraries_cached(roots: &[PathBuf], cache_file: &Path) -> (Vec<Track>, Vec<String>) {
+    let prev = LibraryCache::load(cache_file);
+    let mut cached_by_path: HashMap<PathBuf, Track> = prev
+        .tracks
+        .into_iter()
+        .map(|t| (t.path.clone(), t))
+        .collect();
+
     let mut tracks = Vec::new();
     let mut playlists = BTreeSet::new();
     let mut seen_paths = BTreeSet::new();
+    let mut dirty = false;
 
     for root in roots {
         if !root.exists() {
@@ -130,11 +170,21 @@ pub fn scan_libraries(roots: &[PathBuf]) -> (Vec<Track>, Vec<String>) {
                 continue;
             }
 
-            if let Ok(meta) = entry.metadata() {
-                if meta.len() < 4096 {
-                    continue;
+            let (file_size, modified_secs) = match entry.metadata() {
+                Ok(meta) => {
+                    if meta.len() < 4096 {
+                        continue;
+                    }
+                    let mtime = meta
+                        .modified()
+                        .ok()
+                        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0);
+                    (meta.len(), mtime)
                 }
-            }
+                Err(_) => continue,
+            };
 
             let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
             if !seen_paths.insert(canonical.clone()) {
@@ -151,9 +201,27 @@ pub fn scan_libraries(roots: &[PathBuf]) -> (Vec<Track>, Vec<String>) {
                 .unwrap_or_else(|| root_fallback.clone());
 
             playlists.insert(playlist.clone());
-            let track = read_track_metadata(&canonical, playlist, &ext);
+
+            let track = if let Some(cached) = cached_by_path.remove(&canonical) {
+                if cached.file_size == file_size
+                    && cached.modified_secs == modified_secs
+                    && cached.playlist == playlist
+                {
+                    cached
+                } else {
+                    dirty = true;
+                    read_track_metadata(&canonical, playlist, &ext, file_size, modified_secs)
+                }
+            } else {
+                dirty = true;
+                read_track_metadata(&canonical, playlist, &ext, file_size, modified_secs)
+            };
             tracks.push(track);
         }
+    }
+
+    if !cached_by_path.is_empty() {
+        dirty = true;
     }
 
     tracks.sort_by(|a, b| {
@@ -163,10 +231,25 @@ pub fn scan_libraries(roots: &[PathBuf]) -> (Vec<Track>, Vec<String>) {
             .then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
     });
 
-    (tracks, playlists.into_iter().collect())
+    let playlist_vec: Vec<String> = playlists.into_iter().collect();
+    if dirty || playlist_vec != prev.playlists {
+        LibraryCache {
+            tracks: tracks.clone(),
+            playlists: playlist_vec.clone(),
+        }
+        .save(cache_file);
+    }
+
+    (tracks, playlist_vec)
 }
 
-fn read_track_metadata(path: &Path, playlist: String, ext: &str) -> Track {
+fn read_track_metadata(
+    path: &Path,
+    playlist: String,
+    ext: &str,
+    file_size: u64,
+    modified_secs: u64,
+) -> Track {
     let stem = path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -229,6 +312,8 @@ fn read_track_metadata(path: &Path, playlist: String, ext: &str) -> Track {
         sample_rate,
         audio_bitrate,
         has_lyrics,
+        file_size,
+        modified_secs,
     }
 }
 
@@ -260,17 +345,37 @@ pub fn extract_cover_art(path: &Path) -> Option<CoverArtData> {
     })
 }
 
-/// Fast 84x84 rounded square thumbnail for every song row in the sidebar.
-pub fn extract_thumbnail(path: &Path) -> Option<(usize, usize, Vec<u8>)> {
+/// Fast 84x84 rounded square thumbnail for every song row in the sidebar, with raw RGBA disk cache.
+pub fn extract_thumbnail_cached(
+    path: &Path,
+    album_key: &str,
+    cache_dir: &Path,
+) -> Option<(usize, usize, Vec<u8>)> {
+    const DIM: usize = 84;
+    const EXPECTED_BYTES: usize = DIM * DIM * 4;
+
+    let mut hasher = DefaultHasher::new();
+    album_key.hash(&mut hasher);
+    let cache_path = cache_dir.join(format!("{:016x}.rgba", hasher.finish()));
+
+    if let Ok(bytes) = std::fs::read(&cache_path) {
+        if bytes.len() == EXPECTED_BYTES {
+            return Some((DIM, DIM, bytes));
+        }
+    }
+
     let tagged = lofty::read_from_path(path).ok()?;
     let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
     let pic = tag.pictures().first()?;
     let img = image::load_from_memory(pic.data()).ok()?;
 
-    let thumb = img.resize_to_fill(84, 84, image::imageops::FilterType::Triangle);
+    let thumb = img.resize_to_fill(DIM as u32, DIM as u32, image::imageops::FilterType::Triangle);
     let mut raw = thumb.to_rgba8().into_raw();
-    apply_rounded_corners(&mut raw, 84, 84, 14.0);
-    Some((84, 84, raw))
+    apply_rounded_corners(&mut raw, DIM as u32, DIM as u32, 14.0);
+
+    let _ = std::fs::create_dir_all(cache_dir);
+    let _ = std::fs::write(&cache_path, &raw);
+    Some((DIM, DIM, raw))
 }
 
 /// True antialiased rounded-rectangle alpha mask so album art NEVER bleeds square corners.

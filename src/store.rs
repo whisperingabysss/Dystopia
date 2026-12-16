@@ -17,6 +17,8 @@ pub struct AppStore {
     pub playlists: Vec<CustomPlaylist>,
     #[serde(default)]
     pub eq: EqSettings,
+    #[serde(default)]
+    pub light_theme: bool,
     #[serde(skip)]
     state_file: PathBuf,
 }
@@ -28,6 +30,7 @@ impl Default for AppStore {
             favorites: HashSet::new(),
             playlists: Vec::new(),
             eq: EqSettings::default(),
+            light_theme: false,
             state_file: default_state_file(None),
         }
     }
@@ -89,6 +92,27 @@ impl AppStore {
         if let Ok(json) = serde_json::to_string_pretty(self) {
             let _ = std::fs::write(&self.state_file, json);
         }
+    }
+
+    pub fn lyrics_cache_dir(&self) -> PathBuf {
+        self.state_file
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("lyrics_cache")
+    }
+
+    pub fn library_cache_file(&self) -> PathBuf {
+        self.state_file
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("library_cache.json")
+    }
+
+    pub fn thumb_cache_dir(&self) -> PathBuf {
+        self.state_file
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("thumb_cache")
     }
 
     pub fn path_key(p: &Path) -> String {

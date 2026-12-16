@@ -22,30 +22,30 @@ LIBCXX=$(find "$NDK" -path "*/aarch64-linux-android/libc++_shared.so" | head -n1
 cp "$LIBCXX" android/app/src/main/jniLibs/arm64-v8a/
 
 echo "[2/5] Compiling resources & AndroidManifest.xml with aapt2..."
-rm -rf "$OUT_DIR" && mkdir -p "$OUT_DIR/res_compiled" "$OUT_DIR/classes" "$OUT_DIR/dex"
+rm -rf "$OUT_DIR" && mkdir -p "$OUT_DIR/res_compiled" "$OUT_DIR/gen" "$OUT_DIR/classes" "$OUT_DIR/dex"
 sed 's/<manifest /<manifest package="dev.whisperingabysss.dystopia" /' \
   android/app/src/main/AndroidManifest.xml > "$OUT_DIR/AndroidManifest.xml"
 "$BUILD_TOOLS/aapt2" compile --dir android/app/src/main/res -o "$OUT_DIR/res.zip"
 "$BUILD_TOOLS/aapt2" link \
   -I "$ANDROID_JAR" \
   --manifest "$OUT_DIR/AndroidManifest.xml" \
+  --java "$OUT_DIR/gen" \
   --min-sdk-version 26 \
   --target-sdk-version 35 \
-  --version-code 4 \
-  --version-name 0.2.2-local \
+  --version-code 5 \
+  --version-name 0.2.3-local \
   -o "$OUT_DIR/base.apk" \
   "$OUT_DIR/res.zip"
 
-echo "[3/5] Compiling MainActivity.java & converting to classes.dex..."
+echo "[3/5] Compiling Java sources & converting to classes.dex..."
+JAVA_SRCS=$(find android/app/src/main/java "$OUT_DIR/gen" -name "*.java")
 if command -v javac >/dev/null 2>&1; then
-  javac --release 17 -cp "$ANDROID_JAR" -d "$OUT_DIR/classes" \
-    android/app/src/main/java/dev/whisperingabysss/dystopia/MainActivity.java
+  javac --release 17 -cp "$ANDROID_JAR" -d "$OUT_DIR/classes" $JAVA_SRCS
 else
-  java -jar "$HOME/Android/tools/ecj.jar" -8 -bootclasspath "$ANDROID_JAR" -d "$OUT_DIR/classes" \
-    android/app/src/main/java/dev/whisperingabysss/dystopia/MainActivity.java
+  java -jar "$HOME/Android/tools/ecj.jar" -8 -bootclasspath "$ANDROID_JAR" -d "$OUT_DIR/classes" $JAVA_SRCS
 fi
-"$BUILD_TOOLS/d8" --min-api 26 --lib "$ANDROID_JAR" --output "$OUT_DIR/dex" \
-  "$OUT_DIR/classes/dev/whisperingabysss/dystopia/MainActivity.class"
+CLASS_FILES=$(find "$OUT_DIR/classes" -name "*.class")
+"$BUILD_TOOLS/d8" --min-api 26 --lib "$ANDROID_JAR" --output "$OUT_DIR/dex" $CLASS_FILES
 
 echo "[4/5] Packaging APK (uncompressed .so for 4KB page alignment)..."
 python3 - "$OUT_DIR/base.apk" "$OUT_DIR/dex/classes.dex" \
