@@ -3,6 +3,7 @@ mod eq;
 mod icons;
 mod library;
 mod lyrics;
+mod media_controls;
 mod store;
 mod theme;
 
@@ -15,6 +16,7 @@ use egui::{
 use eq::{EQ_BANDS, EQ_LABELS, EQ_PRESETS};
 use library::{extract_cover_art, extract_thumbnail, scan_libraries, CoverArtData, Track};
 use lyrics::SyncedLyrics;
+use media_controls::{MediaAction, SystemMediaBridge};
 use rand::Rng;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -99,6 +101,11 @@ pub struct DystopiaApp {
     scan_rx: Option<Receiver<(Vec<Track>, Vec<String>)>>,
     art_rx: Option<(PathBuf, Receiver<(SyncedLyrics, Option<CoverArtData>)>)>,
     status_toast: Option<(String, Instant)>,
+
+    // OS Media Controls (Linux MPRIS2 / Quickshell + Windows SMTC)
+    media: SystemMediaBridge,
+    last_mpris_playing: Option<bool>,
+    last_mpris_sync: Instant,
 }
 
 impl DystopiaApp {
@@ -110,6 +117,7 @@ impl DystopiaApp {
         let store = AppStore::load(data_dir_override);
         let initial_accent = theme.accent;
         let audio = AudioEngine::new(store.eq.clone());
+        let media = SystemMediaBridge::new(cc);
 
         let mut app = Self {
             store,
@@ -147,6 +155,9 @@ impl DystopiaApp {
             scan_rx: None,
             art_rx: None,
             status_toast: None,
+            media,
+            last_mpris_playing: None,
+            last_mpris_sync: Instant::now() - Duration::from_secs(10),
         };
 
         app.trigger_background_scan();
@@ -228,11 +239,72 @@ impl DystopiaApp {
                         TextureOptions::LINEAR,
                     ));
                     self.target_accent = Theme::blend(self.theme.accent, art.dominant_color, 0.72);
+                    if self.current_path.as_ref() == Some(&path) {
+                        if let Some(t) = self.tracks.iter().find(|t| t.path == path).cloned() {
+                            self.media.set_metadata(
+                                &t.title,
+                                &t.artist,
+                                &t.album,
+                                t.duration_secs,
+                                Some(&art.raw_bytes),
+                            );
+                        }
+                    }
                 } else {
                     self.cover_tex = None;
                     self.backdrop_tex = None;
                     self.target_accent = self.theme.accent;
                 }
+            }
+        }
+    }
+
+    fn poll_system_media(&mut self) {
+        let actions = self.media.poll_actions();
+        for action in actions {
+            match action {
+                MediaAction::Play => {
+                    if self.current_path.is_none() {
+                        if let Some(first) = self.filtered_indices().first().copied() {
+                            self.play_track_by_index(first);
+                        }
+                    } else {
+                        self.audio.set_playing(true);
+                    }
+                }
+                MediaAction::Pause | MediaAction::Stop => {
+                    self.audio.set_playing(false);
+                }
+                MediaAction::Toggle => {
+                    if self.current_path.is_none() {
+                        if let Some(first) = self.filtered_indices().first().copied() {
+                            self.play_track_by_index(first);
+                        }
+                    } else {
+                        self.audio.toggle_pause();
+                    }
+                }
+                MediaAction::Next => self.play_next(true),
+                MediaAction::Previous => self.play_prev(),
+                MediaAction::SeekTo(secs) => {
+                    self.audio.seek(secs);
+                    self.last_mpris_sync = Instant::now() - Duration::from_secs(10);
+                }
+                MediaAction::SeekBy(delta) => {
+                    let target = (self.audio.position_secs() + delta).max(0.0);
+                    self.audio.seek(target);
+                    self.last_mpris_sync = Instant::now() - Duration::from_secs(10);
+                }
+            }
+        }
+
+        if self.current_path.is_some() {
+            let playing = self.audio.is_playing();
+            let changed = self.last_mpris_playing != Some(playing);
+            if changed || (playing && self.last_mpris_sync.elapsed() >= Duration::from_secs(1)) {
+                self.media.set_playback(playing, self.audio.position_secs());
+                self.last_mpris_playing = Some(playing);
+                self.last_mpris_sync = Instant::now();
             }
         }
     }
@@ -299,6 +371,16 @@ impl DystopiaApp {
         };
         self.audio.play_file(&track.path);
         self.current_path = Some(track.path.clone());
+        self.media.set_metadata(
+            &track.title,
+            &track.artist,
+            &track.album,
+            track.duration_secs,
+            None,
+        );
+        self.media.set_playback(true, 0.0);
+        self.last_mpris_playing = Some(true);
+        self.last_mpris_sync = Instant::now();
         self.request_track_visuals(&track);
     }
 
@@ -2548,6 +2630,7 @@ impl eframe::App for DystopiaApp {
         self.poll_track_visuals(ctx);
         self.poll_thumbs(ctx);
         self.poll_folder_picker();
+        self.poll_system_media();
         self.handle_shortcuts(ctx);
 
         if let Some(err) = self.audio.take_error() {

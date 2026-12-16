@@ -18,6 +18,7 @@ use symphonia::core::units::Time;
 enum AudioCmd {
     Play(PathBuf),
     TogglePause,
+    SetPlaying(bool),
     Seek(f32),
     SetVolume(f32),
 }
@@ -400,6 +401,20 @@ impl AudioEngine {
                                         }
                                     }
                                 }
+                                AudioCmd::SetPlaying(want_play) => {
+                                    if let Some(s) = &sink {
+                                        if want_play && !is_playing {
+                                            s.play();
+                                            is_playing = true;
+                                            st.is_playing.store(true, Ordering::Relaxed);
+                                        } else if !want_play && is_playing {
+                                            s.pause();
+                                            is_playing = false;
+                                            st.is_playing.store(false, Ordering::Relaxed);
+                                            st.energy_bits.store(0.0f32.to_bits(), Ordering::Relaxed);
+                                        }
+                                    }
+                                }
                                 AudioCmd::Seek(target_secs) => {
                                     let ms = (target_secs.max(0.0) * 1000.0) as u64;
                                     st.pos_ms.store(ms, Ordering::Relaxed);
@@ -459,6 +474,10 @@ impl AudioEngine {
 
     pub fn toggle_pause(&self) {
         let _ = self.cmd_tx.send(AudioCmd::TogglePause);
+    }
+
+    pub fn set_playing(&self, playing: bool) {
+        let _ = self.cmd_tx.send(AudioCmd::SetPlaying(playing));
     }
 
     pub fn seek(&self, target_secs: f32) {

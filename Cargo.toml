@@ -1,6 +1,6 @@
 [package]
 name = "dystopia"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Dark-glass lossless FLAC music player with synced LRC lyrics and 10-band parametric EQ"
 license = "MIT"
@@ -41,6 +41,8 @@ eframe = { version = "0.31", default-features = false, features = [
 ] }
 dirs = "6"
 rfd = "0.15"
+souvlaki = "0.8"
+raw-window-handle = "0.6"
 
 [target.'cfg(target_os = "android")'.dependencies]
 eframe = { version = "0.31", default-features = false, features = [

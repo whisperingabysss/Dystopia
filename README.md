@@ -1,10 +1,13 @@
 # Dystopia
 
-A fast, dark-glass lossless music player written in **Rust** for **Linux**, **Windows**, and **Android** — pairing an Apple Music-inspired blurred album-art aesthetic with Spotify-style click-to-seek synced `.lrc` lyrics and a real-time 10-band parametric equalizer.
+> **Note:** Dystopia is a **vibecoded** project — designed and built iteratively with AI in Rust.
+
+A fast, dark-glass lossless & multi-format music player written in **Rust** for **Linux**, **Windows**, and **Android** — pairing an Apple Music-inspired blurred album-art aesthetic with Spotify-style click-to-seek synced `.lrc` lyrics, OS media controls (MPRIS2 / Quickshell / Windows SMTC), and a real-time 10-band parametric equalizer.
 
 ## Features
 
-- **Lossless Audio Engine (`Symphonia` + `Rodio`)**: Native FLAC, MP3, OGG, M4A, and WAV playback with instant binary-search seeking even on FLAC files without seektables.
+- **Lossless & Multi-Quality Audio Engine (`Symphonia` + `Rodio`)**: Native playback for **FLAC** (16-bit / 24-bit Hi-Res), **MP3** (128 / 192 / 320 kbps CBR & VBR), **OGG Vorbis**, **AAC / M4A**, and **WAV** with live bitrate/sample-rate quality pills and instant binary-search seeking even on FLAC files without seektables.
+- **OS Media Controls & Top-Bar Integration**: Native **MPRIS2** on Linux (works out of the box with Quickshell, Waybar, Hyprlock, `playerctl`, and media keys with live album art) and **Windows SMTC** (volume flyout & lock screen controls).
 - **Synced `.lrc` Lyrics**: Smooth spring auto-scroll, glowing active line, animated instrumental breaks, and **click/tap any lyric line** to jump straight to that moment in the song.
 - **Real-Time 10-Band Parametric Equalizer**: Stereo biquad filters (`32 Hz` – `16 kHz`), preamp control, transparent soft-limiter, and 6 presets (`Flat`, `Rock / Metal`, `Bass Boost`, `Shoegaze / Air`, `Vocal Focus`, `Late Night`).
 - **Dark-Glass × Dynamic Album Art UI**: Antialiased rounded album covers on every song, Gaussian-blurred ambient backdrop, dynamic accent blending, and audio-reactive equalizer bars.

@@ -17,21 +17,31 @@ pub struct Track {
     pub codec: String,
     pub bit_depth: Option<u8>,
     pub sample_rate: Option<u32>,
+    pub audio_bitrate: Option<u32>,
     pub has_lyrics: bool,
 }
 
 impl Track {
     pub fn quality_badge(&self) -> String {
-        match (self.bit_depth, self.sample_rate) {
-            (Some(bits), Some(sr)) => {
-                let khz = sr as f32 / 1000.0;
-                if (khz - khz.round()).abs() < 0.05 {
-                    format!("{} · {}-bit / {:.0} kHz", self.codec, bits, khz)
-                } else {
-                    format!("{} · {}-bit / {:.1} kHz", self.codec, bits, khz)
-                }
+        let sr_str = self.sample_rate.map(|sr| {
+            let khz = sr as f32 / 1000.0;
+            if (khz - khz.round()).abs() < 0.05 {
+                format!("{:.0} kHz", khz)
+            } else {
+                format!("{:.1} kHz", khz)
             }
-            (None, Some(sr)) => format!("{} · {:.1} kHz", self.codec, sr as f32 / 1000.0),
+        });
+
+        match (self.bit_depth, sr_str, self.audio_bitrate) {
+            (Some(bits), Some(sr), Some(kbps)) if kbps > 0 => {
+                format!("{} · {}-bit / {} · {} kbps", self.codec, bits, sr, kbps)
+            }
+            (Some(bits), Some(sr), _) => format!("{} · {}-bit / {}", self.codec, bits, sr),
+            (None, Some(sr), Some(kbps)) if kbps > 0 => {
+                format!("{} · {} kbps · {}", self.codec, kbps, sr)
+            }
+            (None, None, Some(kbps)) if kbps > 0 => format!("{} · {} kbps", self.codec, kbps),
+            (None, Some(sr), _) => format!("{} · {}", self.codec, sr),
             _ => self.codec.clone(),
         }
     }
@@ -41,6 +51,7 @@ pub struct CoverArtData {
     pub cover_rgba: (usize, usize, Vec<u8>),
     pub backdrop_rgba: (usize, usize, Vec<u8>),
     pub dominant_color: Color32,
+    pub raw_bytes: Vec<u8>,
 }
 
 pub fn default_music_folders() -> Vec<PathBuf> {
@@ -115,7 +126,7 @@ pub fn scan_libraries(roots: &[PathBuf]) -> (Vec<Track>, Vec<String>) {
                 .map(|s| s.to_ascii_lowercase())
                 .unwrap_or_default();
 
-            if !matches!(ext.as_str(), "flac" | "mp3" | "ogg" | "m4a" | "wav") {
+            if !matches!(ext.as_str(), "flac" | "mp3" | "ogg" | "m4a" | "aac" | "wav") {
                 continue;
             }
 
@@ -175,12 +186,14 @@ fn read_track_metadata(path: &Path, playlist: String, ext: &str) -> Track {
     let mut duration_secs = 0.0f32;
     let mut bit_depth = None;
     let mut sample_rate = None;
+    let mut audio_bitrate = None;
 
     if let Ok(tagged) = lofty::read_from_path(path) {
         let props = tagged.properties();
         duration_secs = props.duration().as_secs_f32();
         bit_depth = props.bit_depth();
         sample_rate = props.sample_rate();
+        audio_bitrate = props.audio_bitrate();
 
         if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
             if let Some(t) = tag.title() {
@@ -211,6 +224,7 @@ fn read_track_metadata(path: &Path, playlist: String, ext: &str) -> Track {
         codec,
         bit_depth,
         sample_rate,
+        audio_bitrate,
         has_lyrics,
     }
 }
@@ -239,6 +253,7 @@ pub fn extract_cover_art(path: &Path) -> Option<CoverArtData> {
         cover_rgba: (512, 512, cover_raw),
         backdrop_rgba: (bw as usize, bh as usize, backdrop_raw),
         dominant_color,
+        raw_bytes: pic.data().to_vec(),
     })
 }
 
