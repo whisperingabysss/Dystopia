@@ -109,15 +109,24 @@ jobs:
           test -f android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
           ls -lh android/app/src/main/jniLibs/arm64-v8a/
 
-      - name: Generate signing keystore & build APK
+      - name: Configure signing keystore & build APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          keytool -genkeypair -v \
-            -keystore android/app/release.keystore \
-            -alias dystopia \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass dystopia -keypass dystopia \
-            -dname "CN=Dystopia, OU=Audio, O=Dystopia, L=Tehran, C=IR"
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+          else
+            keytool -genkeypair -v \
+              -keystore android/app/release.keystore \
+              -alias dystopia \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass dystopia -keypass dystopia \
+              -dname "CN=Dystopia, OU=Audio, O=Dystopia, L=Tehran, C=IR"
+          fi
 
           cd android
           gradle assembleRelease --no-daemon

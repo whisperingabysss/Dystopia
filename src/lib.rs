@@ -2648,7 +2648,7 @@ impl eframe::App for DystopiaApp {
 
         let mobile = ctx.screen_rect().width() < 700.0;
         #[cfg(target_os = "android")]
-        let (safe_top, safe_bot) = (36i8, 22i8);
+        let (safe_top, safe_bot) = (52i8, 32i8);
         #[cfg(not(target_os = "android"))]
         let (safe_top, safe_bot) = (14i8, 14i8);
 
@@ -3111,77 +3111,57 @@ fn format_time(secs: f32) -> String {
 fn install_custom_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
 
-    let load_first = |fonts: &mut FontDefinitions, key: &str, paths: &[&str]| -> bool {
-        for path in paths {
+    // Bundled static Noto Sans TTFs — identical crisp rendering on Linux, Windows & Android
+    // (avoids Android 12+ variable-font RobotoFlex distortion in ab_glyph).
+    fonts.font_data.insert(
+        "ui_regular".to_owned(),
+        FontData::from_static(include_bytes!("../assets/fonts/NotoSans-Regular.ttf")).into(),
+    );
+    fonts.font_data.insert(
+        "ui_semibold".to_owned(),
+        FontData::from_static(include_bytes!("../assets/fonts/NotoSans-SemiBold.ttf")).into(),
+    );
+    fonts.font_data.insert(
+        "ui_bold".to_owned(),
+        FontData::from_static(include_bytes!("../assets/fonts/NotoSans-Bold.ttf")).into(),
+    );
+
+    fonts
+        .families
+        .entry(FontFamily::Proportional)
+        .or_default()
+        .insert(0, "ui_regular".to_owned());
+
+    let mut semibold_chain = vec!["ui_semibold".to_owned()];
+    semibold_chain.extend(fonts.families[&FontFamily::Proportional].clone());
+    fonts
+        .families
+        .insert(FontFamily::Name("semibold".into()), semibold_chain);
+
+    let mut bold_chain = vec!["ui_bold".to_owned()];
+    bold_chain.extend(fonts.families[&FontFamily::Proportional].clone());
+    fonts
+        .families
+        .insert(FontFamily::Name("bold".into()), bold_chain);
+
+    #[cfg(not(target_os = "android"))]
+    {
+        for path in [
+            "/usr/share/fonts/Adwaita/AdwaitaMono-Regular.ttf",
+            r"C:\Windows\Fonts\consola.ttf",
+        ] {
             if let Ok(bytes) = std::fs::read(path) {
                 fonts
                     .font_data
-                    .insert(key.to_owned(), FontData::from_owned(bytes).into());
-                return true;
+                    .insert("ui_mono".to_owned(), FontData::from_owned(bytes).into());
+                fonts
+                    .families
+                    .entry(FontFamily::Monospace)
+                    .or_default()
+                    .insert(0, "ui_mono".to_owned());
+                break;
             }
         }
-        false
-    };
-
-    let regular_paths: &[&str] = &[
-        "/usr/share/fonts/noto/NotoSans-Regular.ttf",
-        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-        r"C:\Windows\Fonts\segoeui.ttf",
-        "/system/fonts/Roboto-Regular.ttf",
-    ];
-    let semibold_paths: &[&str] = &[
-        "/usr/share/fonts/noto/NotoSans-SemiBold.ttf",
-        "/usr/share/fonts/truetype/noto/NotoSans-SemiBold.ttf",
-        r"C:\Windows\Fonts\seguisb.ttf",
-        "/system/fonts/Roboto-Medium.ttf",
-    ];
-    let bold_paths: &[&str] = &[
-        "/usr/share/fonts/noto/NotoSans-Bold.ttf",
-        "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
-        r"C:\Windows\Fonts\segoeuib.ttf",
-        "/system/fonts/Roboto-Bold.ttf",
-    ];
-    let mono_paths: &[&str] = &[
-        "/usr/share/fonts/Adwaita/AdwaitaMono-Regular.ttf",
-        r"C:\Windows\Fonts\consola.ttf",
-        "/system/fonts/DroidSansMono.ttf",
-    ];
-
-    if load_first(&mut fonts, "ui_regular", regular_paths) {
-        fonts
-            .families
-            .entry(FontFamily::Proportional)
-            .or_default()
-            .insert(0, "ui_regular".to_owned());
-    }
-    if load_first(&mut fonts, "ui_semibold", semibold_paths) {
-        let mut chain = vec!["ui_semibold".to_owned()];
-        chain.extend(fonts.families[&FontFamily::Proportional].clone());
-        fonts
-            .families
-            .insert(FontFamily::Name("semibold".into()), chain);
-    } else {
-        fonts.families.insert(
-            FontFamily::Name("semibold".into()),
-            fonts.families[&FontFamily::Proportional].clone(),
-        );
-    }
-    if load_first(&mut fonts, "ui_bold", bold_paths) {
-        let mut chain = vec!["ui_bold".to_owned()];
-        chain.extend(fonts.families[&FontFamily::Proportional].clone());
-        fonts.families.insert(FontFamily::Name("bold".into()), chain);
-    } else {
-        fonts.families.insert(
-            FontFamily::Name("bold".into()),
-            fonts.families[&FontFamily::Proportional].clone(),
-        );
-    }
-    if load_first(&mut fonts, "ui_mono", mono_paths) {
-        fonts
-            .families
-            .entry(FontFamily::Monospace)
-            .or_default()
-            .insert(0, "ui_mono".to_owned());
     }
 
     ctx.set_fonts(fonts);

@@ -1,6 +1,6 @@
 [package]
 name = "dystopia"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 description = "Dark-glass lossless FLAC music player with synced LRC lyrics and 10-band parametric EQ"
 license = "MIT"
