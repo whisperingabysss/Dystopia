@@ -1,3 +1,4 @@
+use lofty::prelude::{ItemKey, TaggedFileExt};
 use std::path::Path;
 
 #[derive(Debug, Clone)]
@@ -16,10 +17,27 @@ pub struct SyncedLyrics {
 impl SyncedLyrics {
     pub fn load_for_audio(audio_path: &Path) -> Self {
         let lrc_path = audio_path.with_extension("lrc");
-        match std::fs::read_to_string(&lrc_path) {
-            Ok(content) => Self::parse(&content),
-            Err(_) => Self::default(),
+        if let Ok(content) = std::fs::read_to_string(&lrc_path) {
+            let parsed = Self::parse(&content);
+            if !parsed.lines.is_empty() {
+                return parsed;
+            }
         }
+
+        // Fallback: read embedded LYRICS / USLT tag inside the audio file itself
+        // (works on Android with READ_MEDIA_AUDIO alone, no All-Files permission needed!)
+        if let Ok(tagged) = lofty::read_from_path(audio_path) {
+            if let Some(tag) = tagged.primary_tag().or_else(|| tagged.first_tag()) {
+                if let Some(raw) = tag.get_string(&ItemKey::Lyrics) {
+                    let parsed = Self::parse(raw);
+                    if !parsed.lines.is_empty() {
+                        return parsed;
+                    }
+                }
+            }
+        }
+
+        Self::default()
     }
 
     pub fn parse(input: &str) -> Self {

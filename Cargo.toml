@@ -55,6 +55,9 @@ android-activity = { version = "0.6", features = ["native-activity"] }
 [target.'cfg(target_os = "windows")'.build-dependencies]
 winresource = "0.1"
 
+[patch.crates-io]
+egui_glow = { path = "patches/egui_glow" }
+
 [profile.release]
 opt-level = 3
 lto = "thin"

@@ -2,14 +2,10 @@ package dev.whisperingabysss.dystopia;
 
 import android.Manifest;
 import android.app.NativeActivity;
-import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
-import android.provider.Settings;
 import android.view.Window;
 import android.view.WindowManager;
 
@@ -46,21 +42,6 @@ public class MainActivity extends NativeActivity {
                     != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(
                         new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_STORAGE);
-            }
-        }
-
-        // Required on Android 11+ to read .lrc lyric sidecars next to .flac files in shared storage
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
-                && !Environment.isExternalStorageManager()) {
-            try {
-                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
-                intent.setData(Uri.parse("package:" + getPackageName()));
-                startActivity(intent);
-            } catch (Exception ignored) {
-                try {
-                    startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-                } catch (Exception ignored2) {
-                }
             }
         }
     }

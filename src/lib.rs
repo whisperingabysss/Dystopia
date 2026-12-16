@@ -1243,6 +1243,62 @@ impl DystopiaApp {
 
                 self.ui_lyrics_pane(&mut cols[1], pos, true);
             });
+        } else if mobile && self.current_lyrics.lines.is_empty() {
+            // Centered Apple Music Now Playing when track has no lyrics on mobile
+            ui.vertical_centered(|ui| {
+                let avail_h = ui.available_height();
+                ui.add_space((avail_h * 0.08).max(16.0));
+                let art_size = (ui.available_width() * 0.72).clamp(210.0, 290.0);
+                self.paint_cover_art(ui, art_size, 24.0, true);
+                ui.add_space(22.0);
+
+                if let Some(t) = &current {
+                    ui.label(
+                        RichText::new(&t.title)
+                            .font(bold_font(23.0))
+                            .color(Color32::WHITE),
+                    );
+                    ui.add_space(5.0);
+                    ui.label(
+                        RichText::new(format!("{}  ·  {}", t.artist, t.album))
+                            .font(semibold_font(14.0))
+                            .color(Color32::from_rgba_unmultiplied(235, 232, 245, 185)),
+                    );
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        let pad = (ui.available_width() - 230.0).max(0.0) * 0.5;
+                        ui.add_space(pad);
+                        quality_pill(ui, &t.quality_badge(), accent, &self.theme);
+                        ui.add_space(6.0);
+                        let is_fav = self.store.is_favorite(&t.path);
+                        let hresp = vector_icon_btn(
+                            ui,
+                            28.0,
+                            false,
+                            HEART_COLOR,
+                            &self.theme,
+                            |p, c, col| {
+                                icons::draw_heart(
+                                    p,
+                                    c,
+                                    16.0,
+                                    is_fav,
+                                    if is_fav { HEART_COLOR } else { col },
+                                )
+                            },
+                        );
+                        if hresp.clicked() {
+                            self.store.toggle_favorite(&t.path);
+                        }
+                    });
+                } else {
+                    ui.label(
+                        RichText::new("Pick a track to play")
+                            .font(bold_font(20.0))
+                            .color(Color32::WHITE),
+                    );
+                }
+            });
         } else {
             ui.add_space(4.0);
             let art_sz = if mobile { 72.0 } else { 98.0 };
@@ -1293,18 +1349,38 @@ impl DystopiaApp {
                                 .color(Color32::from_rgba_unmultiplied(235, 232, 245, 185)),
                         );
                         ui.add_space(8.0);
-                        ui.horizontal_wrapped(|ui| {
-                            quality_pill(ui, &t.quality_badge(), accent, &self.theme);
-                            if t.has_lyrics {
-                                quality_pill(ui, "SYNCED LYRICS", accent, &self.theme);
-                            }
-                            if self.store.eq.enabled {
-                                quality_pill(
-                                    ui,
-                                    &format!("EQ · {}", self.store.eq.preset.to_uppercase()),
-                                    accent,
-                                    &self.theme,
-                                );
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            if mobile {
+                                let short_q = match (t.bit_depth, t.sample_rate) {
+                                    (Some(b), Some(sr)) => {
+                                        format!("{} · {}-bit/{:.1}k", t.codec, b, sr as f32 / 1000.0)
+                                    }
+                                    (None, Some(_)) if t.audio_bitrate.is_some() => {
+                                        format!("{} · {}k", t.codec, t.audio_bitrate.unwrap())
+                                    }
+                                    _ => t.codec.clone(),
+                                };
+                                quality_pill(ui, &short_q, accent, &self.theme);
+                                if t.has_lyrics {
+                                    quality_pill(ui, "LRC", accent, &self.theme);
+                                }
+                                if self.store.eq.enabled {
+                                    quality_pill(ui, "EQ", accent, &self.theme);
+                                }
+                            } else {
+                                quality_pill(ui, &t.quality_badge(), accent, &self.theme);
+                                if t.has_lyrics {
+                                    quality_pill(ui, "SYNCED LYRICS", accent, &self.theme);
+                                }
+                                if self.store.eq.enabled {
+                                    quality_pill(
+                                        ui,
+                                        &format!("EQ · {}", self.store.eq.preset.to_uppercase()),
+                                        accent,
+                                        &self.theme,
+                                    );
+                                }
                             }
                         });
                     } else {
@@ -3001,18 +3077,29 @@ fn pill_button(
 }
 
 fn quality_pill(ui: &mut egui::Ui, text: &str, accent: Color32, theme: &Theme) {
-    egui::Frame::NONE
-        .fill(Theme::with_alpha(accent, 30))
-        .stroke(Stroke::new(1.0, Theme::with_alpha(accent, 75)))
-        .corner_radius(CornerRadius::same(8))
-        .inner_margin(egui::Margin::symmetric(8, 3))
-        .show(ui, |ui| {
-            ui.label(
-                RichText::new(text)
-                    .font(bold_font(10.5))
-                    .color(Theme::blend(accent, theme.text, 0.35)),
-            );
-        });
+    let col = Theme::blend(accent, theme.text, 0.35);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), bold_font(10.5), col);
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(galley.size().x + 16.0, 22.0),
+        Sense::hover(),
+    );
+    ui.painter().rect(
+        rect,
+        CornerRadius::same(8),
+        Theme::with_alpha(accent, 30),
+        Stroke::new(1.0, Theme::with_alpha(accent, 75)),
+        egui::StrokeKind::Inside,
+    );
+    ui.painter().galley(
+        Pos2::new(
+            rect.center().x - galley.size().x * 0.5,
+            rect.center().y - galley.size().y * 0.5,
+        ),
+        galley,
+        col,
+    );
 }
 
 fn scrubber_bar(

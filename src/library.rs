@@ -1,7 +1,7 @@
 use egui::Color32;
 use image::GenericImageView;
 use lofty::file::AudioFile;
-use lofty::prelude::{Accessor, TaggedFileExt};
+use lofty::prelude::{Accessor, ItemKey, TaggedFileExt};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
@@ -177,7 +177,7 @@ fn read_track_metadata(path: &Path, playlist: String, ext: &str) -> Track {
         None => ("Unknown Artist".to_string(), stem.to_string()),
     };
 
-    let has_lyrics = path.with_extension("lrc").exists();
+    let mut has_lyrics = path.with_extension("lrc").exists();
     let codec = ext.to_ascii_uppercase();
 
     let mut title = fallback_title;
@@ -210,6 +210,9 @@ fn read_track_metadata(path: &Path, playlist: String, ext: &str) -> Track {
                 if !al.trim().is_empty() {
                     album = al.trim().to_string();
                 }
+            }
+            if !has_lyrics && tag.get_string(&ItemKey::Lyrics).is_some_and(|s| !s.trim().is_empty()) {
+                has_lyrics = true;
             }
         }
     }
