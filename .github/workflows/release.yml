@@ -105,9 +105,8 @@ jobs:
 
           # Bundle libc++_shared.so required by Oboe/cpal on Android
           LIBCXX=$(find "$NDK_HOME" -path "*/aarch64-linux-android/libc++_shared.so" | head -n1)
-          if [ -n "$LIBCXX" ]; then
-            cp "$LIBCXX" android/app/src/main/jniLibs/arm64-v8a/
-          fi
+          test -n "$LIBCXX" && cp "$LIBCXX" android/app/src/main/jniLibs/arm64-v8a/
+          test -f android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
           ls -lh android/app/src/main/jniLibs/arm64-v8a/
 
       - name: Generate signing keystore & build APK

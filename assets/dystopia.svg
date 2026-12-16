@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E1A2D"/>
+      <stop offset="55%" stop-color="#14121C"/>
+      <stop offset="100%" stop-color="#0D0C12"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#CCBDFF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#7B5EFF" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#14121C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EFE9FF"/>
+      <stop offset="50%" stop-color="#CCBDFF"/>
+      <stop offset="100%" stop-color="#9A7BFF"/>
+    </linearGradient>
+    <linearGradient id="cup" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E5DCFF"/>
+      <stop offset="100%" stop-color="#A88CFF"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Dark-glass squircle container -->
+  <rect x="20" y="20" width="472" height="472" rx="116" fill="url(#bg)"/>
+  <rect x="20" y="20" width="472" height="472" rx="116" fill="url(#glow)"/>
+  <rect x="22" y="22" width="468" height="468" rx="114" fill="none" stroke="#FFFFFF" stroke-opacity="0.13" stroke-width="4"/>
+
+  <!-- Headphone headband arch -->
+  <path
+    d="M 118 276 L 118 242 C 118 164 179 106 256 106 C 333 106 394 164 394 242 L 394 276"
+    fill="none"
+    stroke="url(#accent)"
+    stroke-width="26"
+    stroke-linecap="round"
+  />
+  <!-- Inner subtle highlight arc -->
+  <path
+    d="M 142 252 C 144 184 192 134 256 134 C 320 134 368 184 370 252"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-opacity="0.18"
+    stroke-width="6"
+    stroke-linecap="round"
+  />
+
+  <!-- Left earcup -->
+  <rect x="96" y="256" width="60" height="122" rx="30" fill="url(#cup)"/>
+  <rect x="148" y="274" width="22" height="86" rx="11" fill="#7D62D6"/>
+
+  <!-- Right earcup -->
+  <rect x="356" y="256" width="60" height="122" rx="30" fill="url(#cup)"/>
+  <rect x="342" y="274" width="22" height="86" rx="11" fill="#7D62D6"/>
+
+  <!-- Subtle lossless 3-bar waveform in the center -->
+  <rect x="214" y="302" width="16" height="54" rx="8" fill="#CCBDFF" fill-opacity="0.88"/>
+  <rect x="248" y="274" width="16" height="92" rx="8" fill="#F2EEFF"/>
+  <rect x="282" y="314" width="16" height="42" rx="8" fill="#CCBDFF" fill-opacity="0.88"/>
+</svg>

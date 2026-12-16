@@ -1,4 +1,8 @@
-# Dystopia
+<p align="center">
+  <img src="assets/dystopia.svg" width="112" height="112" alt="Dystopia Icon" />
+</p>
+
+<h1 align="center">Dystopia</h1>
 
 > **Note:** Dystopia is a **vibecoded** project — designed and built iteratively with AI in Rust.
 

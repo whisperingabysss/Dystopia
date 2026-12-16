@@ -2,12 +2,48 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#262138"
-        android:pathData="M54,18 A36,36 0 1,1 53.99,18 Z" />
-    <path
-        android:fillColor="#CCBDFF"
-        android:pathData="M43,36 L55,36 C65,36 72,43 72,54 C72,65 65,72 55,72 L43,72 Z M50,43 L50,65 L55,65 C61,65 65,61 65,54 C65,47 61,43 55,43 Z" />
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.72"
+        android:scaleY="0.72">
+        <!-- Headphone headband arch -->
+        <path
+            android:pathData="M118,276 L118,242 C118,164 179,106 256,106 C333,106 394,164 394,242 L394,276"
+            android:strokeWidth="28"
+            android:strokeColor="#CCBDFF"
+            android:strokeLineCap="round" />
+        <!-- Inner subtle highlight arc -->
+        <path
+            android:pathData="M142,252 C144,184 192,134 256,134 C320,134 368,184 370,252"
+            android:strokeWidth="6"
+            android:strokeColor="#33FFFFFF"
+            android:strokeLineCap="round" />
+        <!-- Left earcup -->
+        <path
+            android:fillColor="#DDD2FF"
+            android:pathData="M126,256 C142.6,256 156,269.4 156,286 L156,348 C156,364.6 142.6,378 126,378 C109.4,378 96,364.6 96,348 L96,286 C96,269.4 109.4,256 126,256 Z" />
+        <path
+            android:fillColor="#7D62D6"
+            android:pathData="M159,274 C165.1,274 170,278.9 170,285 L170,349 C170,355.1 165.1,360 159,360 C152.9,360 148,355.1 148,349 L148,285 C148,278.9 152.9,274 159,274 Z" />
+        <!-- Right earcup -->
+        <path
+            android:fillColor="#DDD2FF"
+            android:pathData="M386,256 C402.6,256 416,269.4 416,286 L416,348 C416,364.6 402.6,378 386,378 C369.4,378 356,364.6 356,348 L356,286 C356,269.4 369.4,256 386,256 Z" />
+        <path
+            android:fillColor="#7D62D6"
+            android:pathData="M353,274 C359.1,274 364,278.9 364,285 L364,349 C364,355.1 359.1,360 353,360 C346.9,360 342,355.1 342,349 L342,285 C342,278.9 346.9,274 353,274 Z" />
+        <!-- Center 3-bar lossless waveform -->
+        <path
+            android:fillColor="#CCBDFF"
+            android:pathData="M222,302 C226.4,302 230,305.6 230,310 L230,348 C230,352.4 226.4,356 222,356 C217.6,356 214,352.4 214,348 L214,310 C214,305.6 217.6,302 222,302 Z" />
+        <path
+            android:fillColor="#F2EEFF"
+            android:pathData="M256,274 C260.4,274 264,277.6 264,282 L264,358 C264,362.4 260.4,366 256,366 C251.6,366 248,362.4 248,358 L248,282 C248,277.6 251.6,274 256,274 Z" />
+        <path
+            android:fillColor="#CCBDFF"
+            android:pathData="M290,314 C294.4,314 298,317.6 298,322 L298,348 C298,352.4 294.4,356 290,356 C285.6,356 282,352.4 282,348 L282,322 C282,317.6 285.6,314 290,314 Z" />
+    </group>
 </vector>

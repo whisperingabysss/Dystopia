@@ -3197,15 +3197,33 @@ fn configure_egui_style(ctx: &egui::Context, theme: &Theme) {
 }
 
 #[cfg(not(target_os = "android"))]
+fn load_app_icon() -> Option<egui::IconData> {
+    let bytes = include_bytes!("../assets/icon.png");
+    let img = image::load_from_memory(bytes).ok()?.to_rgba8();
+    let (width, height) = img.dimensions();
+    Some(egui::IconData {
+        rgba: img.into_raw(),
+        width,
+        height,
+    })
+}
+
+#[cfg(not(target_os = "android"))]
 pub fn run_desktop() -> eframe::Result<()> {
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("Dystopia")
+        .with_app_id("dystopia")
+        .with_inner_size([1180.0, 760.0])
+        .with_min_inner_size([780.0, 520.0])
+        .with_transparent(true);
+
+    if let Some(icon) = load_app_icon() {
+        viewport = viewport.with_icon(std::sync::Arc::new(icon));
+    }
+
     let options = eframe::NativeOptions {
         vsync: false,
-        viewport: egui::ViewportBuilder::default()
-            .with_title("Dystopia")
-            .with_app_id("dystopia")
-            .with_inner_size([1180.0, 760.0])
-            .with_min_inner_size([780.0, 520.0])
-            .with_transparent(true),
+        viewport,
         ..Default::default()
     };
 

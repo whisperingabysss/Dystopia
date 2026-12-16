@@ -1,6 +1,6 @@
 [package]
 name = "dystopia"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "Dark-glass lossless FLAC music player with synced LRC lyrics and 10-band parametric EQ"
 license = "MIT"
@@ -51,6 +51,9 @@ eframe = { version = "0.31", default-features = false, features = [
     "android-native-activity",
 ] }
 android-activity = { version = "0.6", features = ["native-activity"] }
+
+[target.'cfg(target_os = "windows")'.build-dependencies]
+winresource = "0.1"
 
 [profile.release]
 opt-level = 3

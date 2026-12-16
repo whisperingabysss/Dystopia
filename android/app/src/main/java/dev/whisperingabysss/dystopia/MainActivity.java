@@ -14,6 +14,13 @@ import android.view.Window;
 import android.view.WindowManager;
 
 public class MainActivity extends NativeActivity {
+    static {
+        try {
+            System.loadLibrary("c++_shared");
+        } catch (UnsatisfiedLinkError ignored) {
+        }
+    }
+
     private static final int REQ_STORAGE = 1001;
 
     @Override
